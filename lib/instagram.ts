@@ -1,35 +1,33 @@
 import { createHmac, timingSafeEqual } from "crypto";
-import { config } from "./config";
+import { config, graphUrl } from "./config";
 
-const graph = () => `https://graph.instagram.com/${config.graphVersion}`;
-
-async function post(path: string, body: Record<string, unknown>) {
-  const res = await fetch(`${graph()}${path}`, {
-    method: "POST",
+async function call(method: "GET" | "POST", path: string, body?: Record<string, unknown>, token = config.accessToken) {
+  const res = await fetch(graphUrl(path), {
+    method,
     headers: {
-      Authorization: `Bearer ${config.accessToken}`,
-      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+      ...(body ? { "Content-Type": "application/json" } : {}),
     },
-    body: JSON.stringify(body),
+    body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    console.error(`[instagram] POST ${path} falhou`, res.status, JSON.stringify(data));
+    console.error(`[graph] ${method} ${path} falhou`, res.status, JSON.stringify(data));
   }
-  return { ok: res.ok, data };
+  return { ok: res.ok, status: res.status, data };
 }
 
-/** Envia uma DM para quem comentou (private reply). Só vale por 7 dias após o comentário. */
-export function sendPrivateReply(commentId: string, text: string) {
-  return post("/me/messages", {
+/** Envia uma DM para quem comentou (private reply). Uma por comentário, até 7 dias depois. */
+export function sendPrivateReply(igAccountId: string, commentId: string, text: string) {
+  return call("POST", `/${igAccountId}/messages`, {
     recipient: { comment_id: commentId },
     message: { text },
   });
 }
 
 /** Envia uma DM para um usuário que já mandou mensagem (janela de 24h). */
-export function sendDirectMessage(userId: string, text: string) {
-  return post("/me/messages", {
+export function sendDirectMessage(igAccountId: string, userId: string, text: string) {
+  return call("POST", `/${igAccountId}/messages`, {
     recipient: { id: userId },
     message: { text },
   });
@@ -37,14 +35,31 @@ export function sendDirectMessage(userId: string, text: string) {
 
 /** Responde publicamente ao comentário. */
 export function replyToComment(commentId: string, text: string) {
-  return post(`/${commentId}/replies`, { message: text });
+  return call("POST", `/${commentId}/replies`, { message: text });
 }
 
-/** Confere o cabeçalho X-Hub-Signature-256 com a chave secreta do app do Instagram. */
+/** Contas do Instagram liberadas para o token (login unificado). */
+export async function listAssignedAccounts(token = config.accessToken) {
+  const r = await call("GET", "/me/assigned_instagram_accounts?fields=id,username", undefined, token);
+  const list = (r.data?.data ?? []) as { id: string; username?: string }[];
+  return { ...r, accounts: list };
+}
+
+/** Liga o envio de webhooks de comentários e mensagens para a conta. */
+export function subscribeAccount(igAccountId: string, token = config.accessToken) {
+  return call(
+    "POST",
+    `/${igAccountId}/subscribed_apps?subscribed_fields=comments,messages`,
+    undefined,
+    token,
+  );
+}
+
+/** Confere o cabeçalho X-Hub-Signature-256 com a chave secreta do app. */
 export function isValidSignature(rawBody: string, header: string | null) {
-  if (!config.igAppSecret) return true; // sem segredo configurado, não valida
+  if (!config.appSecret) return true; // sem segredo configurado, não valida
   if (!header?.startsWith("sha256=")) return false;
-  const expected = createHmac("sha256", config.igAppSecret).update(rawBody).digest("hex");
+  const expected = createHmac("sha256", config.appSecret).update(rawBody).digest("hex");
   const received = header.slice("sha256=".length);
   if (expected.length !== received.length) return false;
   return timingSafeEqual(Buffer.from(expected), Buffer.from(received));
