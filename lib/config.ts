@@ -10,7 +10,7 @@ export const config = {
   verifyToken: process.env.META_VERIFY_TOKEN ?? "",
   // Token de usuário do sistema (não expira), gerado no painel da Meta ou em "Conectar Instagram".
   accessToken: process.env.IG_ACCESS_TOKEN ?? "",
-  graphVersion: process.env.GRAPH_VERSION ?? "v26.0",
+  graphVersion: process.env.GRAPH_VERSION ?? "v27.0",
   // Palavras-chave separadas por vírgula. Vazio = responde a qualquer comentário.
   keywords: (process.env.KEYWORDS ?? "")
     .split(",")
