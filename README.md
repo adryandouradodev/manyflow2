@@ -3,13 +3,14 @@
 Quem comenta num post do Instagram recebe uma DM automática. Usa só a API oficial da Meta, com a
 **configuração da API com login unificado** (Login do Facebook para Empresas).
 
-Suporta **várias contas do Instagram**: cada conta tem o próprio token e as próprias palavras-chave e
-mensagens, configuradas no painel `/painel` (protegido por senha).
+Suporta **várias contas do Instagram** e **automação por post**: no painel `/painel` (protegido por senha)
+você escolhe um post da conta e define palavras-chave, a DM e a resposta pública só para ele.
 
 ## 1. Banco de dados (Supabase, plano gratuito)
 
 1. Crie um projeto em [supabase.com](https://supabase.com).
-2. Em **SQL Editor**, cole e execute o conteúdo de [`supabase/schema.sql`](supabase/schema.sql).
+2. Em **SQL Editor**, execute em ordem [`supabase/schema.sql`](supabase/schema.sql) e
+   [`supabase/002_post_rules.sql`](supabase/002_post_rules.sql).
 3. Em **Project Settings → API**, copie a *Project URL* e a chave **service_role** (secreta).
 
 Os tokens ficam criptografados (AES-256-GCM) e a tabela só é acessível pelo servidor.
@@ -39,11 +40,18 @@ Depois de mudar variáveis, faça um redeploy.
 1. Abra `/painel` e entre com a `ADMIN_PASSWORD`.
 2. **Conectar Instagram** → no login da Meta, escolha o portfólio empresarial e as contas → as contas aparecem no painel com os webhooks ligados.
 3. Para contas de outro portfólio, repita escolhendo o outro portfólio, ou use **adicionar com um token de usuário do sistema**.
-4. Em cada conta: palavras-chave, DM, resposta pública, resposta a DMs e liga/desliga.
+4. Abra a conta e clique num post para criar a automação dele (palavras-chave, DM e resposta pública).
+5. **Regra geral** da conta: vale para posts sem automação própria. Desligue "Responder em todos os posts"
+   para disparar **só** nos posts escolhidos.
+
+Prioridade no webhook de comentários: automação do post (se existir) → regra geral (se "todos os posts"
+estiver ligado) → ignora. Uma automação de post pausada bloqueia o envio naquele post.
 
 ## Rotas
 
-- `/painel` – contas conectadas e configurações (exige login)
+- `/painel` – contas conectadas (exige login)
+- `/painel/conta/[id]` – regra geral da conta e grade de posts
+- `/painel/conta/[id]/post/[mediaId]` – automação de um post
 - `/entrar` – login do painel
 - `GET/POST /api/webhook` – verificação e eventos (`comments`, `messages`) de todas as contas
 - `GET /api/oauth/start` – inicia o login unificado (exige login no painel; gera o `state` anti-CSRF)

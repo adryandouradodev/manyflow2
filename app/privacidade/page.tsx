@@ -1,8 +1,12 @@
+import { Topbar } from "@/app/components/ui";
+
 export const metadata = { title: "Política de Privacidade – ManyFlow" };
 
 export default function Privacidade() {
   return (
-    <main>
+    <>
+    <Topbar />
+    <main className="legal">
       <h1>Política de Privacidade</h1>
       <p>
         O ManyFlow acessa as contas profissionais do Instagram conectadas pelos próprios donos, com a
@@ -30,5 +34,6 @@ export default function Privacidade() {
         Para excluir seus dados, veja a página de <a href="/exclusao-de-dados">exclusão de dados</a>.
       </p>
     </main>
+    </>
   );
 }

@@ -1,8 +1,12 @@
+import { Topbar } from "@/app/components/ui";
+
 export const metadata = { title: "Exclusão de dados – ManyFlow" };
 
 export default function ExclusaoDeDados() {
   return (
-    <main>
+    <>
+    <Topbar />
+    <main className="legal">
       <h1>Exclusão de dados</h1>
       <p>
         O ManyFlow guarda apenas os dados da conta conectada (identificador, nome de usuário, token
@@ -20,5 +24,6 @@ export default function ExclusaoDeDados() {
         e respondemos em até 30 dias.
       </p>
     </main>
+    </>
   );
 }

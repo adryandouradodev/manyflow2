@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { Topbar } from "@/app/components/ui";
 import { isAdmin } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { loginAction } from "../painel/actions";
@@ -12,20 +13,28 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<{
   const configured = Boolean(config.adminPassword && config.encryptionKey);
 
   return (
-    <main>
-      <h1>Entrar no painel</h1>
-      {!configured ? (
-        <p className="alert">Configure ADMIN_PASSWORD e TOKEN_ENCRYPTION_KEY na Vercel para liberar o painel.</p>
-      ) : (
-        <form action={loginAction} className="card">
-          {erro && <p className="alert">Senha incorreta.</p>}
-          <label>
-            Senha
-            <input type="password" name="password" required autoFocus autoComplete="current-password" />
-          </label>
-          <button type="submit">Entrar</button>
-        </form>
-      )}
-    </main>
+    <>
+      <Topbar />
+      <main className="shell narrow" style={{ paddingTop: "8vh" }}>
+        <div className="stack-lg">
+          <div>
+            <span className="eyebrow">Acesso restrito</span>
+            <h1 style={{ marginTop: 8 }}>Entrar no painel</h1>
+          </div>
+          {!configured ? (
+            <p className="flash warn">Configure ADMIN_PASSWORD e TOKEN_ENCRYPTION_KEY na Vercel para liberar o painel.</p>
+          ) : (
+            <form action={loginAction} className="card stack">
+              {erro && <p className="flash err" style={{ margin: 0 }}>Senha incorreta.</p>}
+              <label className="field">
+                <span className="label">Senha</span>
+                <input type="password" name="password" required autoFocus autoComplete="current-password" />
+              </label>
+              <button className="btn btn-solid" type="submit">Entrar</button>
+            </form>
+          )}
+        </div>
+      </main>
+    </>
   );
 }

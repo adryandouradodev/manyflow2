@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { config } from "@/lib/config";
-import { dbConfigured, getAccountWithToken } from "@/lib/db";
+import { dbConfigured, getAccountWithToken, getPostRule } from "@/lib/db";
 import {
   isValidSignature,
   matchesKeyword,
@@ -29,6 +29,7 @@ type CommentValue = {
   text?: string;
   from?: { id: string; username?: string };
   parent_id?: string;
+  media?: { id: string; media_product_type?: string };
 };
 
 type MessagingEvent = {
@@ -50,6 +51,29 @@ interface AccountSettings {
   dmMessage: string;
   commentReply: string;
   dmAutoReply: string;
+  /** Responde em todos os posts (false = só nos posts com regra própria). */
+  allPosts: boolean;
+  /** Conta salva no banco: pode ter regras por post. */
+  fromDb: boolean;
+}
+
+interface CommentRule {
+  keywords: string[];
+  dmMessage: string;
+  commentReply: string;
+}
+
+/** Regra do post (se houver e estiver ativa) tem prioridade sobre a regra geral da conta. */
+async function commentRuleFor(accountId: string, mediaId: string | undefined, s: AccountSettings): Promise<CommentRule | null> {
+  if (s.fromDb && mediaId) {
+    const rule = await getPostRule(accountId, mediaId);
+    if (rule) {
+      if (!rule.active) return null;
+      return { keywords: rule.keywords, dmMessage: rule.dm_message, commentReply: rule.comment_reply };
+    }
+  }
+  if (!s.allPosts) return null;
+  return { keywords: s.keywords, dmMessage: s.dmMessage, commentReply: s.commentReply };
 }
 
 async function settingsFor(accountId: string): Promise<AccountSettings | null> {
@@ -63,6 +87,8 @@ async function settingsFor(accountId: string): Promise<AccountSettings | null> {
         dmMessage: account.dm_message,
         commentReply: account.comment_reply,
         dmAutoReply: account.dm_auto_reply,
+        allPosts: account.all_posts,
+        fromDb: true,
       };
     }
   }
@@ -73,6 +99,8 @@ async function settingsFor(accountId: string): Promise<AccountSettings | null> {
       dmMessage: config.dmMessage,
       commentReply: config.commentReply,
       dmAutoReply: config.dmAutoReply,
+      allPosts: true,
+      fromDb: false,
     };
   }
   return null;
@@ -121,10 +149,18 @@ export async function POST(req: NextRequest) {
       if (change.field !== "comments") continue;
       const c = change.value;
       if (!c?.id || c.from?.id === accountId) continue; // ignora comentários da própria conta
-      if (!matchesKeyword(c.text ?? "", s.keywords)) continue;
 
-      tasks.push(sendPrivateReply(s.token, accountId, c.id, s.dmMessage));
-      if (s.commentReply) tasks.push(replyToComment(s.token, c.id, s.commentReply));
+      let rule: CommentRule | null;
+      try {
+        rule = await commentRuleFor(accountId, c.media?.id, s);
+      } catch (err) {
+        console.error(`[webhook] erro ao carregar regra do post ${c.media?.id}`, err);
+        continue;
+      }
+      if (!rule || !matchesKeyword(c.text ?? "", rule.keywords)) continue;
+
+      tasks.push(sendPrivateReply(s.token, accountId, c.id, rule.dmMessage));
+      if (rule.commentReply) tasks.push(replyToComment(s.token, c.id, rule.commentReply));
     }
 
     for (const ev of entry.messaging ?? []) {

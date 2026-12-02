@@ -38,6 +38,43 @@ export function replyToComment(token: string, commentId: string, text: string) {
   return call(token, "POST", `/${commentId}/replies`, { message: text });
 }
 
+export interface Media {
+  id: string;
+  caption?: string;
+  media_type: "IMAGE" | "VIDEO" | "CAROUSEL_ALBUM";
+  media_product_type?: string;
+  media_url?: string;
+  thumbnail_url?: string;
+  permalink?: string;
+  timestamp?: string;
+  comments_count?: number;
+}
+
+const MEDIA_FIELDS =
+  "id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,comments_count";
+
+/** Posts mais recentes da conta (feed e reels). `after` é o cursor da próxima página. */
+export async function listMedia(token: string, igAccountId: string, after?: string) {
+  const params = new URLSearchParams({ fields: MEDIA_FIELDS, limit: "24" });
+  if (after) params.set("after", after);
+  const r = await call(token, "GET", `/${igAccountId}/media?${params}`);
+  return {
+    ok: r.ok,
+    media: (r.data?.data ?? []) as Media[],
+    next: (r.data?.paging?.next ? r.data?.paging?.cursors?.after : undefined) as string | undefined,
+  };
+}
+
+export async function getMedia(token: string, mediaId: string) {
+  const r = await call(token, "GET", `/${mediaId}?fields=${MEDIA_FIELDS}`);
+  return r.ok ? (r.data as Media) : null;
+}
+
+/** Imagem para exibir: vídeos e reels usam a capa. */
+export function mediaPreview(m: Pick<Media, "media_type" | "media_url" | "thumbnail_url">) {
+  return m.media_type === "VIDEO" ? m.thumbnail_url : (m.media_url ?? m.thumbnail_url);
+}
+
 /** Contas do Instagram liberadas para o token (login unificado). */
 export async function listAssignedAccounts(token: string) {
   const r = await call(token, "GET", "/me/assigned_instagram_accounts?fields=id,username");
