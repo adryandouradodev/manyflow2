@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { config } from "@/lib/config";
+import { dbConfigured, getAccountWithToken } from "@/lib/db";
 import {
   isValidSignature,
   matchesKeyword,
@@ -42,7 +43,42 @@ type Entry = {
   messaging?: MessagingEvent[];
 };
 
-/** Eventos de comentários e mensagens. */
+/** O que cada conta responde: vem do banco ou, no modo antigo, das variáveis de ambiente. */
+interface AccountSettings {
+  token: string;
+  keywords: string[];
+  dmMessage: string;
+  commentReply: string;
+  dmAutoReply: string;
+}
+
+async function settingsFor(accountId: string): Promise<AccountSettings | null> {
+  if (dbConfigured()) {
+    const account = await getAccountWithToken(accountId);
+    if (account) {
+      if (!account.active) return null;
+      return {
+        token: account.token,
+        keywords: account.keywords,
+        dmMessage: account.dm_message,
+        commentReply: account.comment_reply,
+        dmAutoReply: account.dm_auto_reply,
+      };
+    }
+  }
+  if (config.accessToken) {
+    return {
+      token: config.accessToken,
+      keywords: config.keywords,
+      dmMessage: config.dmMessage,
+      commentReply: config.commentReply,
+      dmAutoReply: config.dmAutoReply,
+    };
+  }
+  return null;
+}
+
+/** Eventos de comentários e mensagens, de qualquer conta conectada. */
 export async function POST(req: NextRequest) {
   if (!config.appSecret) {
     console.error("[webhook] META_APP_SECRET não configurada: eventos recusados até configurar na Vercel");
@@ -69,22 +105,33 @@ export async function POST(req: NextRequest) {
 
   for (const entry of body.entry ?? []) {
     const accountId = entry.id;
+    let s: AccountSettings | null;
+    try {
+      s = await settingsFor(accountId);
+    } catch (err) {
+      console.error(`[webhook] erro ao carregar a conta ${accountId}`, err);
+      continue;
+    }
+    if (!s) {
+      console.warn(`[webhook] conta ${accountId} não conectada ou pausada: evento ignorado`);
+      continue;
+    }
 
     for (const change of entry.changes ?? []) {
       if (change.field !== "comments") continue;
       const c = change.value;
       if (!c?.id || c.from?.id === accountId) continue; // ignora comentários da própria conta
-      if (!matchesKeyword(c.text ?? "")) continue;
+      if (!matchesKeyword(c.text ?? "", s.keywords)) continue;
 
-      tasks.push(sendPrivateReply(accountId, c.id, config.dmMessage));
-      if (config.commentReply) tasks.push(replyToComment(c.id, config.commentReply));
+      tasks.push(sendPrivateReply(s.token, accountId, c.id, s.dmMessage));
+      if (s.commentReply) tasks.push(replyToComment(s.token, c.id, s.commentReply));
     }
 
     for (const ev of entry.messaging ?? []) {
-      if (!config.dmAutoReply) continue;
+      if (!s.dmAutoReply) continue;
       if (!ev.sender?.id || ev.message?.is_echo || ev.sender.id === accountId) continue;
-      if (!ev.message?.text || !matchesKeyword(ev.message.text)) continue;
-      tasks.push(sendDirectMessage(accountId, ev.sender.id, config.dmAutoReply));
+      if (!ev.message?.text || !matchesKeyword(ev.message.text, s.keywords)) continue;
+      tasks.push(sendDirectMessage(s.token, accountId, ev.sender.id, s.dmAutoReply));
     }
   }
 

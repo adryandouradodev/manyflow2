@@ -1,32 +1,54 @@
 # ManyFlow
 
 Quem comenta num post do Instagram recebe uma DM automática. Usa só a API oficial da Meta, com a
-**configuração da API com login unificado** (apps novos da Meta não têm mais o login do Instagram).
+**configuração da API com login unificado** (Login do Facebook para Empresas).
 
-## Variáveis de ambiente (Vercel → Settings → Environment Variables)
+Suporta **várias contas do Instagram**: cada conta tem o próprio token e as próprias palavras-chave e
+mensagens, configuradas no painel `/painel` (protegido por senha).
+
+## 1. Banco de dados (Supabase, plano gratuito)
+
+1. Crie um projeto em [supabase.com](https://supabase.com).
+2. Em **SQL Editor**, cole e execute o conteúdo de [`supabase/schema.sql`](supabase/schema.sql).
+3. Em **Project Settings → API**, copie a *Project URL* e a chave **service_role** (secreta).
+
+Os tokens ficam criptografados (AES-256-GCM) e a tabela só é acessível pelo servidor.
+
+## 2. Variáveis de ambiente (Vercel → Settings → Environment Variables)
 
 | Nome | O que é |
 |---|---|
 | `APP_URL` | `https://many-flow3.vercel.app` |
-| `META_VERIFY_TOKEN` | O mesmo "Verificar token" do webhook na Meta |
 | `META_APP_ID` | ID do app (topo do painel da Meta) |
 | `META_APP_SECRET` | **Obrigatória.** Chave secreta do app (Configurações do app → Básico). Sem ela o webhook recusa todos os eventos |
 | `META_LOGIN_CONFIG_ID` | ID da configuração do login unificado |
-| `IG_ACCESS_TOKEN` | Token de usuário do sistema (não expira) |
-| `KEYWORDS` | Opcional. Ex.: `cardapio,promo`. Vazio = qualquer comentário |
-| `DM_MESSAGE` | Texto da DM enviada para quem comentou |
-| `COMMENT_REPLY` | Opcional. Resposta pública no comentário |
-| `DM_AUTO_REPLY` | Opcional. Resposta para quem manda DM |
+| `META_VERIFY_TOKEN` | O mesmo "Verificar token" do webhook na Meta |
+| `SUPABASE_URL` | Project URL do Supabase |
+| `SUPABASE_SERVICE_ROLE_KEY` | Chave service_role do Supabase (marque como Sensitive) |
+| `TOKEN_ENCRYPTION_KEY` | 32 bytes em base64: `openssl rand -base64 32` (Sensitive). Não troque depois: os tokens salvos deixam de abrir |
+| `ADMIN_PASSWORD` | Senha do painel (Sensitive) |
 | `GRAPH_VERSION` | Opcional. Padrão `v27.0` |
+
+**Modo antigo (opcional):** `IG_ACCESS_TOKEN`, `KEYWORDS`, `DM_MESSAGE`, `COMMENT_REPLY` e `DM_AUTO_REPLY`
+continuam funcionando para uma conta que não esteja no banco. Também viram os valores iniciais de contas novas.
 
 Depois de mudar variáveis, faça um redeploy.
 
+## 3. Conectar contas
+
+1. Abra `/painel` e entre com a `ADMIN_PASSWORD`.
+2. **Conectar Instagram** → no login da Meta, escolha o portfólio empresarial e as contas → as contas aparecem no painel com os webhooks ligados.
+3. Para contas de outro portfólio, repita escolhendo o outro portfólio, ou use **adicionar com um token de usuário do sistema**.
+4. Em cada conta: palavras-chave, DM, resposta pública, resposta a DMs e liga/desliga.
+
 ## Rotas
 
-- `GET/POST /api/webhook` – verificação e eventos (`comments`, `messages`)
-- `GET /api/oauth/start` – inicia o login unificado (gera o `state` anti-CSRF)
-- `GET /api/oauth/callback` – confere o `state`, gera o token e liga os webhooks da conta
-- `GET /api/subscribe?key=META_VERIFY_TOKEN` – liga os webhooks usando o `IG_ACCESS_TOKEN`
+- `/painel` – contas conectadas e configurações (exige login)
+- `/entrar` – login do painel
+- `GET/POST /api/webhook` – verificação e eventos (`comments`, `messages`) de todas as contas
+- `GET /api/oauth/start` – inicia o login unificado (exige login no painel; gera o `state` anti-CSRF)
+- `GET /api/oauth/callback` – confere o `state`, salva as contas e liga os webhooks
+- `GET /api/subscribe?key=META_VERIFY_TOKEN` – religa os webhooks de todas as contas
 - `POST /api/oauth/deauthorize`
 - `/privacidade`, `/exclusao-de-dados`
 

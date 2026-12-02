@@ -5,8 +5,8 @@ export default function Privacidade() {
     <main>
       <h1>Política de Privacidade</h1>
       <p>
-        O ManyFlow acessa a conta profissional do Instagram conectada pelo próprio dono, com a
-        permissão dele, para ler comentários e enviar mensagens diretas automáticas.
+        O ManyFlow acessa as contas profissionais do Instagram conectadas pelos próprios donos, com a
+        permissão deles, para ler comentários e enviar mensagens diretas automáticas.
       </p>
       <h2>Dados usados</h2>
       <ul>
@@ -15,8 +15,10 @@ export default function Privacidade() {
       </ul>
       <h2>Armazenamento</h2>
       <p>
-        Não vendemos nem compartilhamos dados com terceiros. Os eventos são processados na hora e
-        não ficam guardados em banco de dados, exceto registros técnicos temporários do servidor.
+        Não vendemos nem compartilhamos dados com terceiros. De cada conta conectada guardamos apenas o
+        identificador, o nome de usuário, o token de acesso (criptografado) e as mensagens configuradas.
+        Comentários e mensagens de quem interage são processados na hora e não ficam guardados em banco
+        de dados, exceto registros técnicos temporários do servidor.
       </p>
       <h2>Termos de uso</h2>
       <p>

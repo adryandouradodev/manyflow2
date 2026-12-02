@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { config, graphUrl } from "./config";
 
-async function call(method: "GET" | "POST", path: string, body?: Record<string, unknown>, token = config.accessToken) {
+async function call(token: string, method: "GET" | "POST", path: string, body?: Record<string, unknown>) {
   const res = await fetch(graphUrl(path), {
     method,
     headers: {
@@ -18,41 +18,36 @@ async function call(method: "GET" | "POST", path: string, body?: Record<string, 
 }
 
 /** Envia uma DM para quem comentou (private reply). Uma por comentário, até 7 dias depois. */
-export function sendPrivateReply(igAccountId: string, commentId: string, text: string) {
-  return call("POST", `/${igAccountId}/messages`, {
+export function sendPrivateReply(token: string, igAccountId: string, commentId: string, text: string) {
+  return call(token, "POST", `/${igAccountId}/messages`, {
     recipient: { comment_id: commentId },
     message: { text },
   });
 }
 
 /** Envia uma DM para um usuário que já mandou mensagem (janela de 24h). */
-export function sendDirectMessage(igAccountId: string, userId: string, text: string) {
-  return call("POST", `/${igAccountId}/messages`, {
+export function sendDirectMessage(token: string, igAccountId: string, userId: string, text: string) {
+  return call(token, "POST", `/${igAccountId}/messages`, {
     recipient: { id: userId },
     message: { text },
   });
 }
 
 /** Responde publicamente ao comentário. */
-export function replyToComment(commentId: string, text: string) {
-  return call("POST", `/${commentId}/replies`, { message: text });
+export function replyToComment(token: string, commentId: string, text: string) {
+  return call(token, "POST", `/${commentId}/replies`, { message: text });
 }
 
 /** Contas do Instagram liberadas para o token (login unificado). */
-export async function listAssignedAccounts(token = config.accessToken) {
-  const r = await call("GET", "/me/assigned_instagram_accounts?fields=id,username", undefined, token);
+export async function listAssignedAccounts(token: string) {
+  const r = await call(token, "GET", "/me/assigned_instagram_accounts?fields=id,username");
   const list = (r.data?.data ?? []) as { id: string; username?: string }[];
   return { ...r, accounts: list };
 }
 
 /** Liga o envio de webhooks de comentários e mensagens para a conta. */
-export function subscribeAccount(igAccountId: string, token = config.accessToken) {
-  return call(
-    "POST",
-    `/${igAccountId}/subscribed_apps?subscribed_fields=comments,messages`,
-    undefined,
-    token,
-  );
+export function subscribeAccount(igAccountId: string, token: string) {
+  return call(token, "POST", `/${igAccountId}/subscribed_apps?subscribed_fields=comments,messages`);
 }
 
 /**
@@ -74,8 +69,9 @@ export function normalize(text: string) {
   return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
 }
 
-export function matchesKeyword(text: string) {
-  if (config.keywords.length === 0) return true;
+/** Lista vazia = qualquer texto serve. */
+export function matchesKeyword(text: string, keywords: string[]) {
+  if (keywords.length === 0) return true;
   const t = normalize(text);
-  return config.keywords.some((k) => t.includes(normalize(k)));
+  return keywords.some((k) => t.includes(normalize(k)));
 }
