@@ -1,15 +1,8 @@
-import { config, redirectUri } from "@/lib/config";
+import { config } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 
 export default function Home() {
-  const authUrl = new URL(`https://www.facebook.com/${config.graphVersion}/dialog/oauth`);
-  authUrl.searchParams.set("client_id", config.appId);
-  authUrl.searchParams.set("redirect_uri", redirectUri());
-  authUrl.searchParams.set("config_id", config.loginConfigId);
-  authUrl.searchParams.set("response_type", "code");
-  authUrl.searchParams.set("override_default_response_type", "true");
-
   const ready = Boolean(config.appId && config.appUrl && config.loginConfigId);
 
   return (
@@ -22,7 +15,7 @@ export default function Home() {
       </ul>
       {ready ? (
         <a
-          href={authUrl.toString()}
+          href="/api/oauth/start"
           style={{ display: "inline-block", padding: "10px 16px", background: "#111", color: "#fff", borderRadius: 8, textDecoration: "none" }}
         >
           Conectar Instagram

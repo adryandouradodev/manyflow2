@@ -44,6 +44,11 @@ type Entry = {
 
 /** Eventos de comentários e mensagens. */
 export async function POST(req: NextRequest) {
+  if (!config.appSecret) {
+    console.error("[webhook] META_APP_SECRET não configurada: eventos recusados até configurar na Vercel");
+    return new NextResponse("Server misconfigured", { status: 500 });
+  }
+
   const raw = await req.text();
   if (!isValidSignature(raw, req.headers.get("x-hub-signature-256"))) {
     console.warn("[webhook] assinatura inválida");
@@ -56,6 +61,7 @@ export async function POST(req: NextRequest) {
   } catch {
     return new NextResponse("Bad request", { status: 400 });
   }
+  if (body.object !== "instagram") return NextResponse.json({ received: true });
 
   console.log("[webhook] evento", raw.slice(0, 2000));
 

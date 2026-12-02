@@ -55,9 +55,13 @@ export function subscribeAccount(igAccountId: string, token = config.accessToken
   );
 }
 
-/** Confere o cabeçalho X-Hub-Signature-256 com a chave secreta do app. */
+/**
+ * Confere o cabeçalho X-Hub-Signature-256 com a chave secreta do app.
+ * Sem META_APP_SECRET configurada, recusa tudo: aceitar eventos sem assinatura
+ * permitiria que qualquer pessoa forjasse comentários e disparasse DMs pela conta.
+ */
 export function isValidSignature(rawBody: string, header: string | null) {
-  if (!config.appSecret) return true; // sem segredo configurado, não valida
+  if (!config.appSecret) return false;
   if (!header?.startsWith("sha256=")) return false;
   const expected = createHmac("sha256", config.appSecret).update(rawBody).digest("hex");
   const received = header.slice("sha256=".length);
@@ -65,8 +69,13 @@ export function isValidSignature(rawBody: string, header: string | null) {
   return timingSafeEqual(Buffer.from(expected), Buffer.from(received));
 }
 
+/** Minúsculas e sem acento: "Cardápio" casa com a palavra-chave "cardapio". */
+export function normalize(text: string) {
+  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
+}
+
 export function matchesKeyword(text: string) {
   if (config.keywords.length === 0) return true;
-  const t = text.toLowerCase();
-  return config.keywords.some((k) => t.includes(k));
+  const t = normalize(text);
+  return config.keywords.some((k) => t.includes(normalize(k)));
 }
