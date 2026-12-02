@@ -18,6 +18,12 @@ create table if not exists public.instagram_accounts (
 
 alter table public.instagram_accounts enable row level security;
 
+-- Projetos novos do Supabase não liberam tabelas criadas por SQL para a API automaticamente.
+-- Só o servidor (service_role) acessa; as chaves públicas ficam sem acesso nenhum.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on table public.instagram_accounts to service_role;
+revoke all on table public.instagram_accounts from anon, authenticated;
+
 create or replace function public.touch_updated_at() returns trigger language plpgsql as $$
 begin new.updated_at = now(); return new; end; $$;
 
