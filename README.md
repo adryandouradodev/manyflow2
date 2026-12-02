@@ -1,6 +1,7 @@
 # ManyFlow
 
-Quem comenta num post do Instagram recebe uma DM automática. Usa só a API oficial da Meta (login do Instagram).
+Quem comenta num post do Instagram recebe uma DM automática. Usa só a API oficial da Meta, com a
+**configuração da API com login unificado** (apps novos da Meta não têm mais o login do Instagram).
 
 ## Variáveis de ambiente (Vercel → Settings → Environment Variables)
 
@@ -8,20 +9,23 @@ Quem comenta num post do Instagram recebe uma DM automática. Usa só a API ofic
 |---|---|
 | `APP_URL` | `https://many-flow3.vercel.app` |
 | `META_VERIFY_TOKEN` | O mesmo "Verificar token" do webhook na Meta |
-| `IG_APP_ID` | ID do app do Instagram (topo do caso de uso na Meta) |
-| `IG_APP_SECRET` | Chave secreta do app do Instagram |
-| `IG_ACCESS_TOKEN` | Token gerado em "Conectar Instagram" (ou no painel da Meta) |
+| `META_APP_ID` | ID do app (topo do painel da Meta) |
+| `META_APP_SECRET` | Chave secreta do app (Configurações do app → Básico) |
+| `META_LOGIN_CONFIG_ID` | ID da configuração do login unificado |
+| `IG_ACCESS_TOKEN` | Token de usuário do sistema (não expira) |
 | `KEYWORDS` | Opcional. Ex.: `cardapio,promo`. Vazio = qualquer comentário |
 | `DM_MESSAGE` | Texto da DM enviada para quem comentou |
 | `COMMENT_REPLY` | Opcional. Resposta pública no comentário |
 | `DM_AUTO_REPLY` | Opcional. Resposta para quem manda DM |
+| `GRAPH_VERSION` | Opcional. Padrão `v26.0` |
 
 Depois de mudar variáveis, faça um redeploy.
 
 ## Rotas
 
 - `GET/POST /api/webhook` – verificação e eventos (`comments`, `messages`)
-- `GET /api/oauth/callback` – troca o código do login por um token de 60 dias
+- `GET /api/oauth/callback` – login unificado: gera o token e liga os webhooks da conta
+- `GET /api/subscribe?key=META_VERIFY_TOKEN` – liga os webhooks usando o `IG_ACCESS_TOKEN`
 - `POST /api/oauth/deauthorize`
 - `/privacidade`, `/exclusao-de-dados`
 
