@@ -1,17 +1,16 @@
-import { config, OAUTH_SCOPES, redirectUri } from "@/lib/config";
+import { config, redirectUri } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 
 export default function Home() {
-  const authUrl = new URL("https://www.instagram.com/oauth/authorize");
-  authUrl.searchParams.set("enable_fb_login", "0");
-  authUrl.searchParams.set("force_authentication", "1");
-  authUrl.searchParams.set("client_id", config.igAppId);
+  const authUrl = new URL(`https://www.facebook.com/${config.graphVersion}/dialog/oauth`);
+  authUrl.searchParams.set("client_id", config.appId);
   authUrl.searchParams.set("redirect_uri", redirectUri());
+  authUrl.searchParams.set("config_id", config.loginConfigId);
   authUrl.searchParams.set("response_type", "code");
-  authUrl.searchParams.set("scope", OAUTH_SCOPES);
+  authUrl.searchParams.set("override_default_response_type", "true");
 
-  const ready = Boolean(config.igAppId && config.appUrl);
+  const ready = Boolean(config.appId && config.appUrl && config.loginConfigId);
 
   return (
     <main>
@@ -29,7 +28,7 @@ export default function Home() {
           Conectar Instagram
         </a>
       ) : (
-        <p>Configure IG_APP_ID e APP_URL na Vercel para liberar o login.</p>
+        <p>Configure META_APP_ID, META_LOGIN_CONFIG_ID e APP_URL na Vercel para liberar o login.</p>
       )}
       <p style={{ marginTop: 40, fontSize: 14 }}>
         <a href="/privacidade">Política de Privacidade</a> · <a href="/exclusao-de-dados">Exclusão de dados</a>
