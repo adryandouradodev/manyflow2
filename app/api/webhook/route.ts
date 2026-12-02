@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
       if (!c?.id || c.from?.id === accountId) continue; // ignora comentários da própria conta
       if (!matchesKeyword(c.text ?? "")) continue;
 
-      tasks.push(sendPrivateReply(c.id, config.dmMessage));
+      tasks.push(sendPrivateReply(accountId, c.id, config.dmMessage));
       if (config.commentReply) tasks.push(replyToComment(c.id, config.commentReply));
     }
 
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
       if (!config.dmAutoReply) continue;
       if (!ev.sender?.id || ev.message?.is_echo || ev.sender.id === accountId) continue;
       if (!ev.message?.text || !matchesKeyword(ev.message.text)) continue;
-      tasks.push(sendDirectMessage(ev.sender.id, config.dmAutoReply));
+      tasks.push(sendDirectMessage(accountId, ev.sender.id, config.dmAutoReply));
     }
   }
 
