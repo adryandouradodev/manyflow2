@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
-import { Field, Flash, Toggle, Topbar } from "@/app/components/ui";
+import { SubmitButton } from "@/app/components/submit-button";
+import { Field, Flash, Metrics, Toggle, Topbar, fmt, timeAgo } from "@/app/components/ui";
 import { requireAdmin } from "@/lib/auth";
-import { getAccountWithToken, getPostRule } from "@/lib/db";
+import { getAccountWithToken, getDispatchSummary, getPostRule, summarize } from "@/lib/db";
 import { getMedia, mediaPreview } from "@/lib/instagram";
 import { deletePostRuleAction, logoutAction, savePostRuleAction } from "../../../../actions";
 
@@ -23,7 +24,12 @@ export default async function PostPage({
 
   const account = await getAccountWithToken(id);
   if (!account) notFound();
-  const [media, rule] = await Promise.all([getMedia(account.token, mediaId), getPostRule(id, mediaId)]);
+  const [media, rule, summary] = await Promise.all([
+    getMedia(account.token, mediaId),
+    getPostRule(id, mediaId),
+    getDispatchSummary(id),
+  ]);
+  const stats = summarize(summary, (r) => r.media_id === mediaId);
   if (!media && !rule) notFound();
 
   const image = media ? mediaPreview(media) : rule?.thumbnail_url;
@@ -60,6 +66,16 @@ export default async function PostPage({
         </div>
 
         <Flash ok={ok} erro={erro} />
+        <Metrics
+          items={[
+            { label: "DMs enviadas", value: fmt(stats.dms), tone: "accent" },
+            { label: "Últimos 7 dias", value: fmt(stats.dms7d) },
+            { label: "Respostas públicas", value: fmt(stats.replies) },
+            { label: "Falhas", value: fmt(stats.failed), tone: stats.failed ? "danger" : "muted" },
+            { label: "Último disparo", value: timeAgo(stats.lastAt), tone: "muted" },
+          ]}
+        />
+
         {!media && <p className="flash warn">Não foi possível carregar o post na Meta agora. Exibindo os dados salvos.</p>}
 
         <div className="split">
@@ -104,7 +120,7 @@ export default async function PostPage({
                 <input name="comment_reply" maxLength={300} defaultValue={rule?.comment_reply ?? ""} />
               </Field>
               <div className="row">
-                <button className="btn btn-solid" type="submit">{rule ? "Salvar automação" : "Criar automação"}</button>
+                <SubmitButton className="btn btn-solid">{rule ? "Salvar automação" : "Criar automação"}</SubmitButton>
               </div>
             </form>
 
@@ -112,7 +128,7 @@ export default async function PostPage({
               <form action={deletePostRuleAction}>
                 <input type="hidden" name="account_id" value={id} />
                 <input type="hidden" name="media_id" value={mediaId} />
-                <button className="btn btn-danger btn-sm" type="submit">Remover automação deste post</button>
+                <SubmitButton className="btn btn-danger btn-sm" pendingText="Removendo…">Remover automação deste post</SubmitButton>
               </form>
             )}
           </section>

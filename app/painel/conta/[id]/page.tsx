@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Field, Flash, Toggle, Topbar, initials } from "@/app/components/ui";
+import { SubmitButton } from "@/app/components/submit-button";
+import { Field, Flash, Metrics, Toggle, Topbar, fmt, initials, timeAgo } from "@/app/components/ui";
 import { requireAdmin } from "@/lib/auth";
-import { getAccount, getAccountWithToken, listPostRules, type PostRule } from "@/lib/db";
+import { getAccount, getAccountWithToken, getDispatchSummary, listPostRules, summarize, type PostRule } from "@/lib/db";
 import { listMedia, mediaPreview, type Media } from "@/lib/instagram";
 import { logoutAction, removeAccountAction, saveAccountAction } from "../../actions";
 
@@ -17,19 +18,23 @@ function PostTile({
   media,
   rule,
   saved,
+  sent,
 }: {
   accountId: string;
   media: Pick<Media, "id" | "caption" | "media_type" | "media_url" | "thumbnail_url" | "comments_count">;
   rule?: PostRule;
   /** Miniatura vinda da regra salva (sem dados atualizados da Meta). */
   saved?: boolean;
+  /** DMs enviadas a partir deste post. */
+  sent?: number;
 }) {
   const img = mediaPreview(media);
   return (
-    <Link href={`/painel/conta/${accountId}/post/${media.id}`} className={`post ${rule?.active ? "ruled" : ""}`}>
+    <Link prefetch={false} href={`/painel/conta/${accountId}/post/${media.id}`} className={`post ${rule?.active ? "ruled" : ""}`}>
       {img ? <img src={img} alt="" decoding="async" referrerPolicy="no-referrer" /> : <div className="noimg">sem prévia</div>}
       <div className="shade" />
       {rule && <span className={`pill tag ${rule.active ? "on" : ""}`}>{rule.active ? "Automação" : "Pausada"}</span>}
+      {!!sent && <span className="count-badge" title="DMs enviadas a partir deste post">{fmt(sent)} DMs</span>}
       <div className="meta">
         <p>{media.caption || "Sem legenda"}</p>
         <span>
@@ -51,7 +56,10 @@ export default async function ContaPage({ params, searchParams }: { params: Prom
   const account = await getAccount(id);
   if (!account) notFound();
 
-  const [rules, withToken] = await Promise.all([listPostRules(id), getAccountWithToken(id)]);
+  const [rules, withToken, summary] = await Promise.all([listPostRules(id), getAccountWithToken(id), getDispatchSummary(id)]);
+  const total = summarize(summary);
+  const sentByMedia = new Map<string, number>();
+  for (const r of summary) if (r.kind === "dm" && r.ok && r.media_id) sentByMedia.set(r.media_id, (sentByMedia.get(r.media_id) ?? 0) + r.total);
   const ruleByMedia = new Map(rules.map((r) => [r.media_id, r]));
   const feed = withToken ? await listMedia(withToken.token, id, after) : { ok: false, media: [], next: undefined };
 
@@ -78,6 +86,17 @@ export default async function ContaPage({ params, searchParams }: { params: Prom
         </div>
 
         <Flash ok={ok} erro={erro} />
+
+        <Metrics
+          items={[
+            { label: "DMs enviadas", value: fmt(total.dms), tone: "accent" },
+            { label: "Últimos 7 dias", value: fmt(total.dms7d) },
+            { label: "Respostas públicas", value: fmt(total.replies) },
+            { label: "Respostas a DMs", value: fmt(total.dmAuto) },
+            { label: "Falhas", value: fmt(total.failed), tone: total.failed ? "danger" : "muted" },
+            { label: "Último disparo", value: timeAgo(total.lastAt), tone: "muted" },
+          ]}
+        />
 
         <div className="split posts-first">
           <aside className="stack">
@@ -107,7 +126,7 @@ export default async function ContaPage({ params, searchParams }: { params: Prom
               <Field label="Resposta a quem mandar DM" hint="Opcional. Vale para a conta toda.">
                 <textarea name="dm_auto_reply" rows={2} maxLength={1000} defaultValue={account.dm_auto_reply} />
               </Field>
-              <button className="btn btn-primary" type="submit">Salvar regra geral</button>
+              <SubmitButton>Salvar regra geral</SubmitButton>
             </form>
 
             {!account.webhooks_ok && (
@@ -116,7 +135,7 @@ export default async function ContaPage({ params, searchParams }: { params: Prom
 
             <form action={removeAccountAction}>
               <input type="hidden" name="id" value={id} />
-              <button className="btn btn-danger btn-sm" type="submit">Remover conta do ManyFlow</button>
+              <SubmitButton className="btn btn-danger btn-sm" pendingText="Removendo…">Remover conta do ManyFlow</SubmitButton>
             </form>
           </aside>
 
@@ -134,6 +153,7 @@ export default async function ContaPage({ params, searchParams }: { params: Prom
                       accountId={id}
                       rule={r}
                       saved
+                      sent={sentByMedia.get(r.media_id)}
                       media={{ id: r.media_id, caption: r.caption ?? undefined, media_type: "IMAGE", media_url: r.thumbnail_url ?? undefined }}
                     />
                   ))}
@@ -157,7 +177,7 @@ export default async function ContaPage({ params, searchParams }: { params: Prom
               ) : (
                 <div className="post-grid">
                   {feed.media.map((m) => (
-                    <PostTile key={m.id} accountId={id} media={m} rule={ruleByMedia.get(m.id)} />
+                    <PostTile key={m.id} accountId={id} media={m} rule={ruleByMedia.get(m.id)} sent={sentByMedia.get(m.id)} />
                   ))}
                 </div>
               )}

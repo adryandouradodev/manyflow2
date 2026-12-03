@@ -63,3 +63,29 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 export function initials(name: string) {
   return name.replace(/[^a-z0-9]/gi, "").slice(0, 2) || "IG";
 }
+
+const numberFmt = new Intl.NumberFormat("pt-BR");
+export const fmt = (n: number) => numberFmt.format(n);
+
+const rtf = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" });
+export function timeAgo(iso: string | null) {
+  if (!iso) return "—";
+  const s = (new Date(iso).getTime() - Date.now()) / 1000;
+  const units: [Intl.RelativeTimeFormatUnit, number][] = [["day", 86400], ["hour", 3600], ["minute", 60]];
+  for (const [u, sec] of units) if (Math.abs(s) >= sec) return rtf.format(Math.round(s / sec), u);
+  return "agora";
+}
+
+/** Faixa de métricas (DMs, últimos 7 dias, falhas…). */
+export function Metrics({ items }: { items: { label: string; value: string; tone?: "accent" | "danger" | "muted" }[] }) {
+  return (
+    <div className="metrics">
+      {items.map((m) => (
+        <div key={m.label} className={`metric ${m.tone ?? ""}`}>
+          <b>{m.value}</b>
+          <span>{m.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}

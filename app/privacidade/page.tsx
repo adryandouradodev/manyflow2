@@ -20,7 +20,8 @@ export default function Privacidade() {
       <h2>Armazenamento</h2>
       <p>
         Não vendemos nem compartilhamos dados com terceiros. De cada conta conectada guardamos apenas o
-        identificador, o nome de usuário, o token de acesso (criptografado) e as mensagens configuradas.
+        identificador, o nome de usuário, o token de acesso (criptografado), as mensagens configuradas e
+        contadores de envio (conta, post, tipo, sucesso e data, sem identificar quem comentou).
         Comentários e mensagens de quem interage são processados na hora e não ficam guardados em banco
         de dados, exceto registros técnicos temporários do servidor.
       </p>

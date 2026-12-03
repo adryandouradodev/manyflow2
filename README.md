@@ -9,8 +9,9 @@ você escolhe um post da conta e define palavras-chave, a DM e a resposta públi
 ## 1. Banco de dados (Supabase, plano gratuito)
 
 1. Crie um projeto em [supabase.com](https://supabase.com).
-2. Em **SQL Editor**, execute em ordem [`supabase/schema.sql`](supabase/schema.sql) e
-   [`supabase/002_post_rules.sql`](supabase/002_post_rules.sql).
+2. Em **SQL Editor**, execute em ordem [`supabase/schema.sql`](supabase/schema.sql),
+   [`supabase/002_post_rules.sql`](supabase/002_post_rules.sql) e
+   [`supabase/003_dispatches.sql`](supabase/003_dispatches.sql) (contadores de disparos).
 3. Em **Project Settings → API**, copie a *Project URL* e a chave **service_role** (secreta).
 
 Os tokens ficam criptografados (AES-256-GCM) e a tabela só é acessível pelo servidor.
@@ -43,6 +44,9 @@ Depois de mudar variáveis, faça um redeploy.
 4. Abra a conta e clique num post para criar a automação dele (palavras-chave, DM e resposta pública).
 5. **Regra geral** da conta: vale para posts sem automação própria. Desligue "Responder em todos os posts"
    para disparar **só** nos posts escolhidos.
+
+O painel mostra quantas DMs cada conta e cada post já enviaram (total, últimos 7 dias, respostas públicas
+e falhas). Só são guardados conta, post, tipo, sucesso e data — nada de quem comentou.
 
 Prioridade no webhook de comentários: automação do post (se existir) → regra geral (se "todos os posts"
 estiver ligado) → ignora. Uma automação de post pausada bloqueia o envio naquele post.

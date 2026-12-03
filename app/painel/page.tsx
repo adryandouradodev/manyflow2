@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { Flash, Topbar, initials } from "@/app/components/ui";
+import { SubmitButton } from "@/app/components/submit-button";
+import { Flash, Topbar, fmt, initials, timeAgo } from "@/app/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { config } from "@/lib/config";
-import { dbConfigured, listAccounts, listPostRules, type Account } from "@/lib/db";
+import { dbConfigured, emptyStats, getDispatchSummary, listAccounts, listPostRules, summarize, type Account, type DispatchStats } from "@/lib/db";
 import { addByTokenAction, logoutAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -12,13 +13,17 @@ export default async function Painel({ searchParams }: { searchParams: Promise<{
   await requireAdmin();
   const { ok, erro } = await searchParams;
 
-  let accounts: (Account & { rules: number })[] = [];
+  let accounts: (Account & { rules: number; stats: DispatchStats })[] = [];
   let dbError = "";
   if (dbConfigured()) {
     try {
-      const list = await listAccounts();
+      const [list, summary] = await Promise.all([listAccounts(), getDispatchSummary()]);
       accounts = await Promise.all(
-        list.map(async (a) => ({ ...a, rules: (await listPostRules(a.id).catch(() => [])).filter((r) => r.active).length })),
+        list.map(async (a) => ({
+          ...a,
+          rules: (await listPostRules(a.id).catch(() => [])).filter((r) => r.active).length,
+          stats: summary.length ? summarize(summary, (r) => r.account_id === a.id) : emptyStats(),
+        })),
       );
     } catch (err) {
       console.error("[painel] erro ao listar contas", err);
@@ -75,10 +80,15 @@ export default async function Painel({ searchParams }: { searchParams: Promise<{
                     <span className={`pill ${a.active ? "on" : ""}`}>{a.active ? "Ativa" : "Pausada"}</span>
                   </div>
                   <div className="stats">
+                    <div className="stat"><b className="accent">{fmt(a.stats.dms)}</b><span>DMs enviadas</span></div>
+                    <div className="stat"><b>{fmt(a.stats.dms7d)}</b><span>Últimos 7 dias</span></div>
                     <div className="stat"><b>{a.rules}</b><span>Posts c/ regra</span></div>
-                    <div className="stat"><b>{a.all_posts ? "Todos" : "Só regras"}</b><span>Escopo</span></div>
-                    <div className="stat"><b>{a.webhooks_ok ? "OK" : "—"}</b><span>Webhooks</span></div>
                   </div>
+                  <div className="row between hint">
+                    <span>{a.all_posts ? "Responde em todos os posts" : "Só posts escolhidos"}</span>
+                    <span>{a.stats.lastAt ? `Último disparo ${timeAgo(a.stats.lastAt)}` : "Sem disparos ainda"}</span>
+                  </div>
+                  {!a.webhooks_ok && <span className="pill warn">Webhooks desligados</span>}
                 </Link>
               ))}
             </div>
@@ -93,7 +103,7 @@ export default async function Painel({ searchParams }: { searchParams: Promise<{
                   <textarea name="token" rows={3} required autoComplete="off" spellCheck={false} placeholder="EAA…" />
                   <span className="hint">Gerado na Business Suite → Usuários do sistema. Todas as contas do Instagram atribuídas a ele serão adicionadas.</span>
                 </label>
-                <div><button className="btn btn-primary" type="submit">Adicionar contas</button></div>
+                <div><SubmitButton pendingText="Conectando…">Adicionar contas</SubmitButton></div>
               </form>
             </details>
           </section>

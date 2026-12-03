@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { SubmitButton } from "@/app/components/submit-button";
 import { Topbar } from "@/app/components/ui";
 import { isAdmin } from "@/lib/auth";
 import { config } from "@/lib/config";
@@ -30,7 +31,7 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<{
                 <span className="label">Senha</span>
                 <input type="password" name="password" required autoFocus autoComplete="current-password" />
               </label>
-              <button className="btn btn-solid" type="submit">Entrar</button>
+              <SubmitButton className="btn btn-solid" pendingText="Entrando…">Entrar</SubmitButton>
             </form>
           )}
         </div>

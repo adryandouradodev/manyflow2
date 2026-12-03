@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { config } from "@/lib/config";
-import { dbConfigured, getAccountWithToken, getPostRule } from "@/lib/db";
+import { dbConfigured, getAccountWithToken, getPostRule, recordDispatches, type DispatchRecord } from "@/lib/db";
 import {
   isValidSignature,
   matchesKeyword,
@@ -130,6 +130,19 @@ export async function POST(req: NextRequest) {
   console.log("[webhook] evento", raw.slice(0, 2000));
 
   const tasks: Promise<unknown>[] = [];
+  const records: DispatchRecord[] = [];
+
+  /** Executa o envio e guarda o resultado para os contadores (só contas do banco). */
+  const track = (
+    send: Promise<{ ok: boolean }>,
+    record: Omit<DispatchRecord, "ok">,
+    fromDb: boolean,
+  ) =>
+    tasks.push(
+      send.then((r) => {
+        if (fromDb) records.push({ ...record, ok: r.ok });
+      }),
+    );
 
   for (const entry of body.entry ?? []) {
     const accountId = entry.id;
@@ -159,18 +172,22 @@ export async function POST(req: NextRequest) {
       }
       if (!rule || !matchesKeyword(c.text ?? "", rule.keywords)) continue;
 
-      tasks.push(sendPrivateReply(s.token, accountId, c.id, rule.dmMessage));
-      if (rule.commentReply) tasks.push(replyToComment(s.token, c.id, rule.commentReply));
+      const mediaId = c.media?.id ?? null;
+      track(sendPrivateReply(s.token, accountId, c.id, rule.dmMessage), { accountId, mediaId, kind: "dm" }, s.fromDb);
+      if (rule.commentReply) {
+        track(replyToComment(s.token, c.id, rule.commentReply), { accountId, mediaId, kind: "comment_reply" }, s.fromDb);
+      }
     }
 
     for (const ev of entry.messaging ?? []) {
       if (!s.dmAutoReply) continue;
       if (!ev.sender?.id || ev.message?.is_echo || ev.sender.id === accountId) continue;
       if (!ev.message?.text || !matchesKeyword(ev.message.text, s.keywords)) continue;
-      tasks.push(sendDirectMessage(s.token, accountId, ev.sender.id, s.dmAutoReply));
+      track(sendDirectMessage(s.token, accountId, ev.sender.id, s.dmAutoReply), { accountId, mediaId: null, kind: "dm_auto" }, s.fromDb);
     }
   }
 
   await Promise.allSettled(tasks);
+  if (records.length) await recordDispatches(records).catch((err) => console.error("[webhook] contadores", err));
   return NextResponse.json({ received: true });
 }

@@ -197,3 +197,76 @@ export async function deletePostRule(accountId: string, mediaId: string) {
   const { error } = await db().from("post_rules").delete().eq("account_id", accountId).eq("media_id", mediaId);
   if (error) throw new Error(error.message);
 }
+
+// ---------------------------------------------------------------- Disparos
+
+export type DispatchKind = "dm" | "comment_reply" | "dm_auto";
+
+export interface DispatchRecord {
+  accountId: string;
+  mediaId: string | null;
+  kind: DispatchKind;
+  ok: boolean;
+}
+
+/** Grava o resultado dos envios. Falha aqui nunca interrompe o webhook. */
+export async function recordDispatches(records: DispatchRecord[]) {
+  if (records.length === 0) return;
+  const { error } = await db()
+    .from("dispatches")
+    .insert(records.map((r) => ({ account_id: r.accountId, media_id: r.mediaId, kind: r.kind, ok: r.ok })));
+  if (error) console.error("[dispatches] falha ao registrar", error.message);
+}
+
+interface SummaryRow {
+  account_id: string;
+  media_id: string | null;
+  kind: DispatchKind;
+  ok: boolean;
+  total: number;
+  last_7d: number;
+  last_at: string;
+}
+
+export interface DispatchStats {
+  /** DMs entregues para quem comentou. */
+  dms: number;
+  dms7d: number;
+  /** Respostas públicas publicadas. */
+  replies: number;
+  /** Respostas automáticas a DMs. */
+  dmAuto: number;
+  /** Envios recusados pela Meta (qualquer tipo). */
+  failed: number;
+  lastAt: string | null;
+}
+
+export const emptyStats = (): DispatchStats => ({ dms: 0, dms7d: 0, replies: 0, dmAuto: 0, failed: 0, lastAt: null });
+
+/**
+ * Contadores agregados. Se a tabela ainda não existir (SQL 003 não executado),
+ * devolve vazio em vez de quebrar o painel.
+ */
+export async function getDispatchSummary(accountId?: string): Promise<SummaryRow[]> {
+  const { data, error } = await db().rpc("dispatch_summary", { p_account: accountId ?? null });
+  if (error) {
+    console.error("[dispatches] falha ao ler resumo", error.message);
+    return [];
+  }
+  return (data ?? []).map((r: SummaryRow) => ({ ...r, total: Number(r.total), last_7d: Number(r.last_7d) }));
+}
+
+export function summarize(rows: SummaryRow[], match: (r: SummaryRow) => boolean = () => true): DispatchStats {
+  const s = emptyStats();
+  for (const r of rows) {
+    if (!match(r)) continue;
+    if (!r.ok) s.failed += r.total;
+    else if (r.kind === "dm") {
+      s.dms += r.total;
+      s.dms7d += r.last_7d;
+    } else if (r.kind === "comment_reply") s.replies += r.total;
+    else s.dmAuto += r.total;
+    if (!s.lastAt || r.last_at > s.lastAt) s.lastAt = r.last_at;
+  }
+  return s;
+}
