@@ -14,7 +14,7 @@ export default function Home() {
         </div>
       </main>
       <footer className="footer">
-        <a href="/privacidade">Privacidade</a> · <a href="/exclusao-de-dados">Exclusão de dados</a>
+        <a href="/privacidade">Privacidade</a> · <a href="/termos">Termos</a> · <a href="/exclusao-de-dados">Exclusão de dados</a>
       </footer>
     </>
   );
